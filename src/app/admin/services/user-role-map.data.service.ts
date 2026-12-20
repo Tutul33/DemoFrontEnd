@@ -7,7 +7,10 @@ import { GlobalMethods } from '../../shared/models/javascriptMethods';
   providedIn: 'root'
 })
 export class UserRoleMapDataService {
-   url: string = GlobalMethods.ApiUrl()+'User/';
+   //url: string = GlobalMethods.ApiUrl()+'User/';
+   get url(): string {
+   return GlobalMethods.ApiUrl() + 'User/';
+}
    constructor(private http: HttpClient) {
 
    }

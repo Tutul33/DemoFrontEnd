@@ -293,7 +293,7 @@ export class VoucherModelService {
   }
 
   setVoucherDataOnSubLedgerChange(voucherItem) {
-    try {debugger
+    try {
       const filterData=this.subLedgerList.find(x=>x.key==voucherItem.subLedgerNode);
       if(filterData){
       voucherItem.codeAndName = filterData.label + '-' + filterData.key;

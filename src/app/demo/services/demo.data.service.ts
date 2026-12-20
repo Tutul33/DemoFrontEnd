@@ -7,7 +7,10 @@ import { HttpClient } from '@angular/common/http';
   providedIn: 'root'
 })
 export class DemoDataService {
-  url: string = GlobalMethods.ApiUrl()+'demo/';
+  //url: string = GlobalMethods.ApiUrl()+'demo/';
+   get url(): string {
+   return GlobalMethods.ApiUrl() + 'demo/';
+}
    constructor(private http: HttpClient) {
 
    }

@@ -133,19 +133,19 @@ export class Chat implements AfterViewChecked {
       this.signalR.startConnection(this.loggedBy);
 
       this.signalR.onUpdateMessage((sender, msg) => {
-        debugger
+        
         this.updateMessage(sender, msg)
       });
       this.signalR.onDeleteMessage((sender, msg) => {
-        debugger
+        
         this.handleMessageDelete(sender, msg)
       });
       this.signalR.onFile((sender, msg: any) => {
-        debugger
+        
         this.handleFile(sender, msg)
       });
       this.signalR.onDeleteFile((sender, msg: any) => {
-        debugger
+        
         this.handleFileDelete(sender, msg)
       });
       this.signalR.onActiveUsers(users => {
@@ -172,7 +172,7 @@ export class Chat implements AfterViewChecked {
   }
 
   handleMessageDelete(sender: string, id: any) {
-    debugger
+    
     let tab = this.chatTabs.find(t => t.user === sender);
     if (tab) {
       tab.messages = tab.messages.filter(x => x.id != id);
@@ -223,7 +223,7 @@ export class Chat implements AfterViewChecked {
 
 
   send(tab: ChatTab) {
-    debugger;
+    ;
     // Multiple files + message
     if (tab.newMessage?.trim() || tab.pendingFiles?.length > 0) {
       this.signalR.uploadChatFiles(this.loggedBy, tab.user, tab.pendingFiles, tab.newMessage)

@@ -10,7 +10,10 @@ import { LoadingService } from './loading-service';
 })
 export class ReportDataService {
   private pdfService = inject(PdfViewerService);
-  reportUrl: string = GlobalMethods.ApiUrl() + 'Reports/';
+  //reportUrl: string = GlobalMethods.ApiUrl() + 'Reports/';
+  get reportUrl(): string {
+   return GlobalMethods.ApiUrl() + 'Reports/';
+}
   constructor(private http: HttpClient,private loadingSvc:LoadingService) {
 
   }

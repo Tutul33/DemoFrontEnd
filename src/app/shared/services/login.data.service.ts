@@ -7,7 +7,10 @@ import { GlobalMethods } from '../models/javascriptMethods';
   providedIn: 'root'
 })
 export class LoginDataService {
-   url:string= GlobalMethods.ApiUrl()+'login/';
+   //url:string= GlobalMethods.ApiUrl()+'login/';
+   get url(): string {
+   return GlobalMethods.ApiUrl() + 'login/';
+}
    constructor(private http: HttpClient) {
 
     }
