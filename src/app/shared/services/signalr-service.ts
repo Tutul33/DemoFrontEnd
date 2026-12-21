@@ -9,7 +9,9 @@ import { ChatMessage, FileMessage } from '../models/FIleMessage';
 export class SignalRService {
   private hubConnection!: signalR.HubConnection;
   private isConnected = false;
-  private url: any = GlobalMethods.ApiHost();
+  get url(): string {
+     return GlobalMethods.ApiHost() 
+  }
   constructor(private http: HttpClient) {
 
   }

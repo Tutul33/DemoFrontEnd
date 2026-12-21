@@ -7,25 +7,40 @@ import { GlobalMethods } from '../models/javascriptMethods';
 @Injectable({
   providedIn: 'root'
 })
+
+
 export class AppConfigService {
 
   constructor(private http: HttpClient) {}
 
-  loadConfig(): Promise<void> {
+  async loadConfig(): Promise<void> {
 
-    return firstValueFrom(
-      this.http.get<any>('/assets/config.json')
-    ).then(config => {
+    const configUrl = `${window.location.origin}/assets/config.json`;
+
+    console.log('CONFIG URL:', configUrl);
+
+    try {
+
+      const config = await firstValueFrom(
+        this.http.get<any>(configUrl)
+      );
+
+      console.log('CONFIG RESPONSE:', config);
+
+      console.log('BEFORE SET CONFIG');
 
       GlobalMethods.setConfig(config);
 
-      console.log('Application runtime configuration initialized.');
+      console.log('AFTER SET CONFIG');
 
-    }).catch(error => {
+      console.log('API HOST:', GlobalMethods.ApiHost());
 
-      console.error('Failed to load runtime configuration:', error);
+    } catch (error) {
+
+      console.error('CONFIG INITIALIZATION ERROR:', error);
 
       throw error;
-    });
+    }
   }
 }
+
