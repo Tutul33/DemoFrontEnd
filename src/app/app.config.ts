@@ -1,4 +1,4 @@
-import { ApplicationConfig, importProvidersFrom, provideBrowserGlobalErrorListeners, provideZoneChangeDetection } from '@angular/core';
+import { ApplicationConfig, importProvidersFrom, inject, provideAppInitializer, provideBrowserGlobalErrorListeners, provideZoneChangeDetection } from '@angular/core';
 import { provideRouter, withRouterConfig } from '@angular/router';
 import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 import { providePrimeNG } from 'primeng/config';
@@ -15,6 +15,7 @@ import { provideStore } from '@ngrx/store';
 import { authReducer } from './shared/store/auth.reducer';
 
 import "../app/shared/models/extensions";
+import { AppConfigService } from './shared/services/app.config.service';
 
 export const appConfig: ApplicationConfig = {
   providers: [
@@ -27,6 +28,9 @@ export const appConfig: ApplicationConfig = {
     provideHttpClient(
       withInterceptors([jwtInterceptor, errorInterceptor])
     ),
+    provideAppInitializer(() => {
+       return inject(AppConfigService).loadConfig();
+    }),
     provideAnimationsAsync(),
     providePrimeNG({
       theme: {
