@@ -1,0 +1,220 @@
+
+name: Sonali Angular CI-CD
+
+on:
+  push:
+    branches:
+      - KubeDeployWeb
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sonali-frontend-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  IMAGE_NAME: tutulchakma/sonalierp-ext-sol-app
+
+jobs:
+
+  # ==========================================
+  # JOB 1: BUILD AND PUSH ANGULAR IMAGE
+  # ==========================================
+
+  build-and-push:
+
+    name: Build and Push Angular Image
+
+    runs-on: ubuntu-latest
+
+    outputs:
+      image_tag: ${{ steps.image-tag.outputs.image_tag }}
+
+    steps:
+
+      - name: Checkout Frontend Source
+        uses: actions/checkout@v6
+
+      - name: Generate Image Tag
+        id: image-tag
+        shell: bash
+        run: |
+          echo "image_tag=sha-${GITHUB_SHA::12}" >> "$GITHUB_OUTPUT"
+
+      - name: Validate Docker Hub Secrets
+        shell: bash
+        env:
+          DOCKER_USER: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKER_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: |
+          if [ -z "$DOCKER_USER" ]; then
+            echo "::error::DOCKERHUB_USERNAME is missing"
+            exit 1
+          fi
+
+          if [ -z "$DOCKER_TOKEN" ]; then
+            echo "::error::DOCKERHUB_TOKEN is missing"
+            exit 1
+          fi
+
+          echo "Docker Hub credentials are configured."
+
+      - name: Login to Docker Hub
+        uses: docker/login-action@v4
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Build and Push Angular Image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: ./Dockerfile
+          push: true
+
+          tags: |
+            ${{ env.IMAGE_NAME }}:${{ steps.image-tag.outputs.image_tag }}
+            ${{ env.IMAGE_NAME }}:latest
+
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  # ==========================================
+  # JOB 2: DEPLOY ANGULAR TO KIND
+  # ==========================================
+
+  deploy:
+
+    name: Deploy Angular to Sonali Kubernetes
+
+    needs: build-and-push
+
+    runs-on: [self-hosted, Windows, X64, sonali-frontend]
+
+    timeout-minutes: 15
+
+    env:
+      IMAGE_TAG: ${{ needs.build-and-push.outputs.image_tag }}
+
+    steps:
+
+      - name: Verify Kubernetes Connection
+        shell: powershell
+        run: |
+
+          $ErrorActionPreference = "Stop"
+
+          $Context = "kind-sonali-cluster"
+          $Namespace = "sonali"
+          $Deployment = "sonali-angular"
+
+          $CurrentContext = kubectl config current-context
+
+          if ($LASTEXITCODE -ne 0) {
+              throw "Cannot read Kubernetes context."
+          }
+
+          if ($CurrentContext.Trim() -ne $Context) {
+              throw "Incorrect Kubernetes context."
+          }
+
+          Write-Host "Context verified: $Context" -ForegroundColor Green
+
+          kubectl --context $Context get nodes
+
+          if ($LASTEXITCODE -ne 0) {
+              throw "Kubernetes connection failed."
+          }
+
+          kubectl --context $Context get deployment $Deployment -n $Namespace
+
+          if ($LASTEXITCODE -ne 0) {
+              throw "Angular deployment not found."
+          }
+
+      - name: Update Angular Deployment
+        shell: powershell
+        run: |
+
+          $ErrorActionPreference = "Stop"
+
+          $Context = "kind-sonali-cluster"
+          $Namespace = "sonali"
+          $Deployment = "sonali-angular"
+          $Container = "sonali-angular"
+
+          if ([string]::IsNullOrWhiteSpace($env:IMAGE_TAG)) {
+              throw "Image tag is missing."
+          }
+
+          $Image = "tutulchakma/sonalierp-ext-sol-app:$($env:IMAGE_TAG)"
+
+          Write-Host "Deploying Angular image: $Image" -ForegroundColor Cyan
+
+          kubectl --context $Context set image `
+              "deployment/$Deployment" `
+              "$Container=$Image" `
+              -n $Namespace
+
+          if ($LASTEXITCODE -ne 0) {
+              throw "Angular deployment update failed."
+          }
+
+      - name: Verify Angular Rollout
+        shell: powershell
+        run: |
+
+          $ErrorActionPreference = "Stop"
+
+          $Context = "kind-sonali-cluster"
+          $Namespace = "sonali"
+          $Deployment = "sonali-angular"
+
+          Write-Host "Waiting for Angular rollout..." -ForegroundColor Cyan
+
+          kubectl --context $Context rollout status `
+              "deployment/$Deployment" `
+              -n $Namespace `
+              --timeout=300s
+
+          if ($LASTEXITCODE -ne 0) {
+
+              Write-Warning "Angular rollout failed. Attempting rollback."
+
+              kubectl --context $Context rollout undo `
+                  "deployment/$Deployment" `
+                  -n $Namespace
+
+              if ($LASTEXITCODE -ne 0) {
+                  throw "Rollback command failed."
+              }
+
+              kubectl --context $Context rollout status `
+                  "deployment/$Deployment" `
+                  -n $Namespace `
+                  --timeout=180s
+
+              if ($LASTEXITCODE -ne 0) {
+                  throw "Previous Angular deployment failed to recover."
+              }
+
+              throw "New Angular deployment failed. Previous revision restored."
+          }
+
+          Write-Host "Angular deployment successful!" -ForegroundColor Green
+
+          Write-Host "`n========== ANGULAR DEPLOYMENT =========="
+
+          kubectl --context $Context get deployment $Deployment `
+              -n $Namespace `
+              -o custom-columns="NAME:.metadata.name,READY:.status.readyReplicas,IMAGE:.spec.template.spec.containers[0].image"
+
+          Write-Host "`n========== ANGULAR PODS =========="
+
+          kubectl --context $Context get pods -n $Namespace -o wide
