@@ -9,33 +9,92 @@ import { ChatMessage, FileMessage } from '../models/FIleMessage';
 export class SignalRService {
   private hubConnection!: signalR.HubConnection;
   private isConnected = false;
+  private connectionPromise: Promise<void> | null = null;
   get url(): string {
      return GlobalMethods.ApiHost() 
   }
   constructor(private http: HttpClient) {
 
   }
+private ensureConnection(username: string): void {
+  if (this.hubConnection) return;
 
+  this.hubConnection = new signalR.HubConnectionBuilder()
+    .withUrl(
+      this.url + `chathub?username=${encodeURIComponent(username)}`
+    )
+    .withAutomaticReconnect()
+    .build();
+
+  // Register connection lifecycle handlers.
+  this.hubConnection.onreconnecting(() => {
+    this.isConnected = false;
+    console.warn('SignalR reconnecting...');
+  });
+
+  this.hubConnection.onreconnected(() => {
+    this.isConnected = true;
+    console.log('SignalR reconnected.');
+  });
+
+  this.hubConnection.onclose(() => {
+    this.isConnected = false;
+    this.connectionPromise = null;
+    console.warn('SignalR connection closed.');
+  });
+}
+  // startConnection(username: string): void {
+  //   this.hubConnection = new signalR.HubConnectionBuilder()
+  //     .withUrl(this.url + `chathub?username=${username}`)
+  //     .withAutomaticReconnect()
+  //     .build();
+
+  //   this.hubConnection
+  //     .start()
+  //     .then(() => this.isConnected = true)
+  //     .catch(err => console.error('SignalR Connection Error:', err));
+  // }
   startConnection(username: string): void {
-    this.hubConnection = new signalR.HubConnectionBuilder()
-      .withUrl(this.url + `chathub?username=${username}`)
-      .withAutomaticReconnect()
-      .build();
 
-    this.hubConnection
-      .start()
-      .then(() => this.isConnected = true)
-      .catch(err => console.error('SignalR Connection Error:', err));
+  this.ensureConnection(username);
+
+  if (
+    this.hubConnection.state === signalR.HubConnectionState.Connected ||
+    this.hubConnection.state === signalR.HubConnectionState.Connecting
+  ) {
+    return;
   }
 
-  stopConnection() {
-    if (this.hubConnection) {
-      this.hubConnection.stop()
-        .catch(err => console.error('Error stopping SignalR connection:', err));
-    }
-  }
+  if (this.connectionPromise) return;
 
-  
+  this.connectionPromise = this.hubConnection.start()
+    .then(() => {
+      this.isConnected = true;
+      console.log('SignalR Connected Successfully');
+    })
+    .catch(err => {
+      this.isConnected = false;
+      this.connectionPromise = null;
+      console.error('SignalR Connection Error:', err);
+    });
+}
+
+  stopConnection(): void {
+  if (this.hubConnection) {
+    this.hubConnection.stop()
+      .then(() => {
+        this.isConnected = false;
+        this.connectionPromise = null;
+      })
+      .catch(err =>
+        console.error('Error stopping SignalR connection:', err)
+      );
+  }
+}
+
+  prepareConnection(username: string): void {
+  this.ensureConnection(username);
+}
   onMessage(callback: (fromUser: string, message: any) => void) {
     this.hubConnection.on('ReceiveMessage', callback);
   }
