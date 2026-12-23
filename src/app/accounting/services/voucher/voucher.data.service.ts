@@ -6,7 +6,9 @@ import { GlobalMethods } from '../../../shared/models/javascriptMethods';
 
 @Injectable()
 export class VoucherDataService {
-   url: string = GlobalMethods.ApiUrl()+'voucher/';
+   get url(): string {
+   return GlobalMethods.ApiUrl() + 'voucher/';
+}
    constructor(private http: HttpClient) {
 
    }

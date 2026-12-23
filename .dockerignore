@@ -1,0 +1,12 @@
+﻿node_modules
+dist
+.angular
+.git
+.github
+.vscode
+coverage
+*.log
+*.tmp
+.DS_Store
+Thumbs.db
+default.conf.old

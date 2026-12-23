@@ -35,6 +35,8 @@ export class Chat implements AfterViewChecked {
   activeTabIndex = 0;
   tempUserList: any;
   searchUserObj: string = '';
+  private onlineUserNames = new Set<string>();
+  private initializedUser = '';
   fileUrl: any = GlobalMethods.FileUrl() + 'ChatFiles/';
   @ViewChild('fileUploader') fileUploader!: FileUpload;
   @ViewChildren('chatMessagesContainer') chatContainers!: QueryList<ElementRef>;
@@ -46,8 +48,9 @@ export class Chat implements AfterViewChecked {
   }
 
   ngOnInit() {
-    this.getFinanceAndAccountUsers();
-    this.setLoggedUserInfo();
+   
+     this.setLoggedUserInfo();
+     //this.getFinanceAndAccountUsers();
   }
 
   toggleEmojiPicker() {
@@ -107,56 +110,162 @@ export class Chat implements AfterViewChecked {
     this.chatVisible = !this.chatVisible;
   }
 
-  getFinanceAndAccountUsers() {
-    try {
-      this.signalR.GetFinanceAndAccountUsers().subscribe(res => {
-        const list = res?.data?.list ?? [];
-        this.activeUsers = list.filter(x => x.userName !== this.loggedBy)
-          .map(u => ({ userName: u.userName, isOnline: false }));
-        this.tempUserList = [...this.activeUsers];
-      });
-    } catch (error) {
+  // getFinanceAndAccountUsers() {
+  //   try {
+  //     this.signalR.GetFinanceAndAccountUsers().subscribe(res => {
+  //       const list = res?.data?.list ?? [];
+  //       this.activeUsers = list.filter(x => x.userName !== this.loggedBy)
+  //         .map(u => ({ userName: u.userName, isOnline: false }));
+  //       this.tempUserList = [...this.activeUsers];
+  //     });
+  //   } catch (error) {
+  //     this.infoSvc.showErrorMsg(error);
+  //   }
+  // }
+getFinanceAndAccountUsers() {
+
+  this.signalR.GetFinanceAndAccountUsers().subscribe({
+
+    next: (res: any) => {
+
+      const list = res?.data?.list ?? [];
+
+      this.tempUserList = list
+        .filter((x: any) =>
+          x.userName &&
+          x.userName.trim().toLowerCase() !==
+          this.loggedBy.trim().toLowerCase()
+        )
+        .map((u: any) => ({
+          userName: u.userName,
+          isOnline: this.onlineUserNames.has(
+            u.userName.trim().toLowerCase()
+          )
+        }));
+
+      this.applyUserSearch();
+    },
+
+    error: (error: any) => {
+      console.error('Failed to load chat users:', error);
       this.infoSvc.showErrorMsg(error);
     }
-  }
 
-  searchUser() {
-    this.activeUsers = this.searchUserObj
-      ? this.tempUserList.filter(x => x.userName.includes(this.searchUserObj))
-      : [...this.tempUserList];
-  }
+  });
+}
+searchUser() {
+  this.applyUserSearch();
+}
 
-  setLoggedUserInfo() {
-    this.loggedUser$.subscribe(user => {
-      if (!user) return;
-      this.loggedBy = user.userName;
-      this.signalR.startConnection(this.loggedBy);
+private applyUserSearch() {
 
-      this.signalR.onUpdateMessage((sender, msg) => {
-        debugger
-        this.updateMessage(sender, msg)
-      });
-      this.signalR.onDeleteMessage((sender, msg) => {
-        debugger
-        this.handleMessageDelete(sender, msg)
-      });
-      this.signalR.onFile((sender, msg: any) => {
-        debugger
-        this.handleFile(sender, msg)
-      });
-      this.signalR.onDeleteFile((sender, msg: any) => {
-        debugger
-        this.handleFileDelete(sender, msg)
-      });
-      this.signalR.onActiveUsers(users => {
-        setTimeout(() => {
-          const activeUserNames = users.filter(u => u !== this.loggedBy);
-          this.activeUsers.forEach(u => u.isOnline = activeUserNames.includes(u.userName));
-        }, 50);
-      });
+  const search = this.searchUserObj.trim().toLowerCase();
+
+  this.activeUsers = (this.tempUserList || [])
+    .filter((user: any) =>
+      user.userName.toLowerCase().includes(search)
+    );
+}
+  // searchUser() {
+  //   this.activeUsers = this.searchUserObj
+  //     ? this.tempUserList.filter(x => x.userName.includes(this.searchUserObj))
+  //     : [...this.tempUserList];
+  // }
+
+  // setLoggedUserInfo() {
+  //   this.loggedUser$.subscribe(user => {
+  //     if (!user) return;
+  //     this.loggedBy = user.userName;
+  //     this.signalR.startConnection(this.loggedBy);
+
+  //     this.signalR.onUpdateMessage((sender, msg) => {
+        
+  //       this.updateMessage(sender, msg)
+  //     });
+  //     this.signalR.onDeleteMessage((sender, msg) => {
+        
+  //       this.handleMessageDelete(sender, msg)
+  //     });
+  //     this.signalR.onFile((sender, msg: any) => {
+        
+  //       this.handleFile(sender, msg)
+  //     });
+  //     this.signalR.onDeleteFile((sender, msg: any) => {
+        
+  //       this.handleFileDelete(sender, msg)
+  //     });
+  //     this.signalR.onActiveUsers(users => {
+  //       setTimeout(() => {
+  //         const activeUserNames = users.filter(u => u !== this.loggedBy);
+  //         this.activeUsers.forEach(u => u.isOnline = activeUserNames.includes(u.userName));
+  //       }, 50);
+  //     });
+  //   });
+  // }
+  
+
+setLoggedUserInfo() {
+  this.loggedUser$.subscribe(user => {
+
+    if (!user?.userName) return;
+
+    const username = user.userName;
+
+    if (this.initializedUser === username) return;
+
+    this.initializedUser = username;
+    this.loggedBy = username;
+
+    // Create the HubConnection first, without starting it.
+    this.signalR.prepareConnection(username);
+
+    // Register all event handlers.
+    this.signalR.onActiveUsers(users => {
+      console.log('Active users received:', users);
+      this.updateOnlineUsers(users);
     });
-  }
 
+    this.signalR.onUpdateMessage((sender, msg) => {
+      this.updateMessage(sender, msg);
+    });
+
+    this.signalR.onDeleteMessage((sender, msg) => {
+      this.handleMessageDelete(sender, msg);
+    });
+
+    this.signalR.onFile((sender, msg: any) => {
+      this.handleFile(sender, msg);
+    });
+
+    this.signalR.onDeleteFile((sender, msg: any) => {
+      this.handleFileDelete(sender, msg);
+    });
+
+    // Load users.
+    this.getFinanceAndAccountUsers();
+
+    // Start connection only after event registration.
+    this.signalR.startConnection(username);
+  });
+}
+
+
+updateOnlineUsers(users: string[]) {
+
+  this.onlineUserNames = new Set(
+    (users || []).map(u => u.trim().toLowerCase())
+  );
+
+  this.tempUserList = (this.tempUserList || []).map((user: any) => ({
+    ...user,
+    isOnline: this.onlineUserNames.has(
+      user.userName.trim().toLowerCase()
+    )
+  }));
+
+  this.applyUserSearch();
+   console.log('Updated active users:', this.activeUsers);
+}
   openChat(user: string) {
     let tab = this.chatTabs.find(t => t.user === user);
     if (!tab) {
@@ -172,7 +281,7 @@ export class Chat implements AfterViewChecked {
   }
 
   handleMessageDelete(sender: string, id: any) {
-    debugger
+    
     let tab = this.chatTabs.find(t => t.user === sender);
     if (tab) {
       tab.messages = tab.messages.filter(x => x.id != id);
@@ -223,7 +332,7 @@ export class Chat implements AfterViewChecked {
 
 
   send(tab: ChatTab) {
-    debugger;
+    ;
     // Multiple files + message
     if (tab.newMessage?.trim() || tab.pendingFiles?.length > 0) {
       this.signalR.uploadChatFiles(this.loggedBy, tab.user, tab.pendingFiles, tab.newMessage)

@@ -37,7 +37,7 @@ botChatVisible = false;
     // Call backend API for bot response
     this.signalR.chatWithBot(msgObj).subscribe({
       next:(res:any)=>{
-        debugger
+        
            this.messages.push({ text: res.data.message, isUser: false, time: new Date() });
       },
       error:(err:any)=>{

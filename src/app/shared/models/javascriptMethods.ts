@@ -2,22 +2,52 @@ import clone from 'clone';
 import { TreeNode } from 'primeng/api';
 
 export class GlobalMethods {
-  static isProduction = false;
-  static roleAdmin='Admin';
-  static rowsPerPageOptions=[10, 25, 50, 100, 500, 1000,3000,5000,7000,10000];
-  static pageSize=10;
-  static pageNumber=1;
+   static isProduction = true;
+  static roleAdmin = 'Admin';
 
-  static ApiUrl() {
-    return GlobalMethods.isProduction ? 'http://localhost:9090/api/' : 'http://localhost:5020/api/';
+  static rowsPerPageOptions = [10, 25, 50, 100, 500, 1000, 3000, 5000, 7000, 10000];
+  static pageSize = 10;
+  static pageNumber = 1;
+
+  private static runtimeConfig = {
+    ApiUrl: '',
+    FileUrl: '',
+    ApiHost: ''
+  };
+
+  static setConfig(config: any): void {
+    if (!config?.ApiUrl || !config?.FileUrl || !config?.ApiHost) {
+      throw new Error('Invalid runtime configuration.');
+    }
+
+    GlobalMethods.runtimeConfig = {
+      ApiUrl: config.ApiUrl,
+      FileUrl: config.FileUrl,
+      ApiHost: config.ApiHost
+    };
+
+    console.log('Runtime configuration loaded:', GlobalMethods.runtimeConfig);
   }
 
-  static FileUrl() {
-    return GlobalMethods.isProduction ? 'http://localhost:9090/uploads/' : 'http://localhost:5020/uploads/';
+  static ApiUrl(): string {
+    if (!GlobalMethods.runtimeConfig.ApiUrl) {
+      throw new Error('Runtime API URL has not been configured.');
+    }
+    return GlobalMethods.runtimeConfig.ApiUrl;
   }
 
-  static ApiHost() {
-    return GlobalMethods.isProduction ? 'http://localhost:9090/' : 'http://localhost:5020/';
+  static FileUrl(): string {
+    if (!GlobalMethods.runtimeConfig.FileUrl) {
+      throw new Error('Runtime File URL has not been configured.');
+    }
+    return GlobalMethods.runtimeConfig.FileUrl;
+  }
+
+  static ApiHost(): string {
+    if (!GlobalMethods.runtimeConfig.ApiHost) {
+      throw new Error('Runtime API Host has not been configured.');
+    }
+    return GlobalMethods.runtimeConfig.ApiHost;
   }
 
   static deepClone<T>(value: T): T {

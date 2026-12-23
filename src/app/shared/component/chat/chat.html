@@ -35,7 +35,7 @@
           <p-tab [value]="$index">
             <span>{{ tab.user }}
               @if(tab.totalUnread>0){
-              <sup>{{ tab.totalUnread }}</sup>
+              <sup class="badge bg-danger">{{ tab.totalUnread }}</sup>
               }
             </span>
             <span (click)="closeTab(tab)"><i class="bi bi-x"></i></span>
